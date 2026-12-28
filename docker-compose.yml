@@ -1,0 +1,11 @@
+services:
+  snake-arena:
+    build: .
+    image: gtkim8220/snake-arena:latest
+    ports:
+      - "3009:8080"
+    volumes:
+      - ranks:/data   # 명예의 전당(순위표) 기록이 남는 곳
+    restart: unless-stopped
+volumes:
+  ranks:

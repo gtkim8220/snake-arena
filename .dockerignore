@@ -1,0 +1,9 @@
+node_modules
+.git
+.claude
+.DS_Store
+*.log
+*.tar.gz
+test
+data
+README.md
