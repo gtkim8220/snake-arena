@@ -1,11 +1,11 @@
-// 한 판(40마리) 진행: 온라인 서버와 AI 대결이 같이 써요. 화면으로 보내는 자료를 만들어요.
+// 한 판(30마리) 진행: 온라인 서버와 AI 대결이 같이 써요. 화면으로 보내는 자료를 만들어요.
 import { World, MAP, SLOTS, DT, CELL, GC, seeOf } from "./sim.js";
 const Q = 16777215 / MAP, p24 = (d, o, v) => { v = Math.max(0, Math.min(16777215, Math.round(v * Q))); d.setUint16(o, v >> 8); d.setUint8(o + 2, v & 255); }; // 위치는 3바이트로 촘촘하게 보내요
 
 export class Match {
   constructor({ diff = 1, min = 5, seed = 1, wait = 3.5 } = {}) { this.w = new World({ diff, seed }); this.diff = diff; this.dur = min * 60; this.left = this.dur; this.wait = wait; this.cl = new Set(); this.over = false; this.buf = new ArrayBuffer(200000); this.dv = new DataView(this.buf); this.u8 = new Uint8Array(this.buf); }
   humans() { return this.w.snakes.filter(s => s.human).length; }
-  // 사람이 들어오면 AI 자리 하나를 넘겨받아요 (항상 40마리)
+  // 사람이 들어오면 AI 자리 하나를 넘겨받아요 (항상 30마리)
   take(name, skin) {
     const w = this.w, l = w.snakes.filter(s => !s.human).sort((a, b) => (a.alive ? a.score : 0) - (b.alive ? b.score : 0)); const s = l[0]; if (!s) return null;
     s.human = true; s.auto = false; s.name = name; s.skin = skin; s.alive = false; w.spawn(s, w.t < 1 && !w.snakes.some(o => o.human && o.alive)); w.ev.pop(); w.feed(); this.tell({ t: "spawn", id: s.id, n: name, k: skin, h: 1, b: this.body(s) }); return s;

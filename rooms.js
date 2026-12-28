@@ -1,4 +1,4 @@
-// 온라인 방: 서버가 40마리의 위치와 충돌을 모두 계산하고, 화면은 그 결과를 그리기만 해요
+// 온라인 방: 서버가 30마리의 위치와 충돌을 모두 계산하고, 화면은 그 결과를 그리기만 해요
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -48,7 +48,7 @@ export const on = {
     if (m.t === "ping") return c.send({ t: "pong", at: Number(m.at) || 0 });
     if (m.t === "quick" || m.t === "create" || m.t === "join") {
       if (r) r.drop(p); const name = cleanName(m.name), skin = cleanSkin(m.skin); let q;
-      if (m.t === "join") { q = rooms.get(String(m.code || "").toUpperCase().slice(0, 8)); if (!q) return c.send({ t: "err", m: "그런 방이 없어요. 방 코드를 다시 확인해 주세요." }); if (q.ps.length >= SLOTS) return c.send({ t: "err", m: "방이 꽉 찼어요. (40명)" }); }
+      if (m.t === "join") { q = rooms.get(String(m.code || "").toUpperCase().slice(0, 8)); if (!q) return c.send({ t: "err", m: "그런 방이 없어요. 방 코드를 다시 확인해 주세요." }); if (q.ps.length >= SLOTS) return c.send({ t: "err", m: "방이 꽉 찼어요. (30명)" }); }
       else if (m.t === "create") { if (!roomy()) return c.send(FULL); q = new Room("friend", m); }
       else { q = [...rooms.values()].filter(q => q.open && q.ps.length < SLOTS && (q.st === "play" && q.m.left > 40 || q.st === "end" && q.kind === "quick")).sort((a, b) => b.ps.length - a.ps.length)[0]; if (!q) { if (!roomy()) return c.send(FULL); q = new Room("quick", { diff: 1, min: 5 }); } }
       return q.add(c, name, skin);

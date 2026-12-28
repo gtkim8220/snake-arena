@@ -4,7 +4,7 @@
 import { think, makeBrain, LEVEL } from "./ai.js";
 import { randomSkin } from "./skins.js";
 
-export const MAP = 100000, SLOTS = 40, DT = 1 / 25, SP = 16;
+export const MAP = 100000, SLOTS = 30, DT = 1 / 25, SP = 16;
 export const CELL = 500, GC = MAP / CELL;
 export const START = 100, PER = 13, MAXFOOD = 40000; // PER: 한 칸(500m)에 놓이는 먹이 수
 export const LOCAL = 4200, FAR = 6000; // 뱀들이 모이는 넓이, 이보다 멀어진 AI 는 사람 가까이로 옮겨요
