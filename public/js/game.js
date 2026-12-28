@@ -3,7 +3,7 @@ import { MAP, SLOTS, DT, SP, TAU, angDiff, lenOf, widOf, viewOf } from "./sim.js
 import { trailOf, foodRGB } from "./render.js";
 import { rgb } from "./skins.js";
 import { sfx as REAL } from "./audio.js";
-const Q = MAP / 65535, MUTE = new Proxy({}, { get: () => () => 0 });
+const Q = MAP / 16777215, p24 = (d, o) => (d.getUint16(o) << 8 | d.getUint8(o + 2)) * Q, MUTE = new Proxy({}, { get: () => () => 0 });
 
 export class Game {
   constructor(R, ui, delay, watch) { this.sfx = watch ? MUTE : REAL; this.watch = watch; this.R = R; this.ui = ui; this.base = delay; this.delay = delay; this.sn = Array.from({ length: SLOTS }, (_, id) => ({ id, name: "", k: [0, 0, 0, 0, 0, 0, 0], h: 0, alive: false, x: [], y: [], T: [], A: [], S: [], score: 0, kills: 0, boost: 0, shield: 0, pulses: [], P: [], n: 0 })); this.foods = new Map(); this.fly = []; this.q = []; this.gone = []; this.id = -1; this.tick = 0; this.now = 0; this.t = 0; this.cam = { x: MAP / 2, y: MAP / 2, s: 0.6, sc: 100 }; this.shake = 0; this.ready = false; this.see = -1; this.left = 0; this.wait = 0; this.jit = 0; R.fx.length = 0; }
@@ -13,6 +13,7 @@ export class Game {
     if (o.t === "spawn") { const v = this.sn[o.id]; if (o.n) { v.name = o.n; v.k = o.k; v.h = o.h; } this.body(v, o.b); if (o.id === this.id) { this.see = -1; this.snap = true; this.sfx.spawn(); this.ui.spawned(); } return; }
     if (o.t === "info") { const v = this.sn[o.id]; v.name = o.n; v.k = o.k; v.h = o.h; return; }
     if (o.t === "kill") { this.sn[o.id].live = false; this.q.push({ at: this.tick * DT + DT, e: o }); return; }
+    if (o.t === "heart") { if (o.id === this.id) this.ui.heart(o.n); return; }
     if (o.t === "fest") { this.fest = { ...o, left: o.dur, age: 0 }; this.ui.fest(o); this.sfx.fest(); return; }
     if (o.t === "over") { this.over = true; this.ui.over(o.l); }
   }
@@ -20,8 +21,8 @@ export class Game {
   bin(u) {
     const d = new DataView(u.buffer, u.byteOffset, u.byteLength); if (d.getUint8(0) !== 1) return; const tick = d.getUint32(1), T = tick * DT, now = performance.now() / 1000; let o = 9; const n = d.getUint8(8);
     const late = (now - this.got) - (T - this.tick * DT); if (this.ready) this.jit += (Math.min(0.2, Math.abs(late)) - this.jit) * 0.08; this.got = now; this.tick = tick; this.left = d.getUint16(5) / 10; this.wait = d.getUint8(7) / 20;
-    for (let i = 0; i < n; i++, o += 10) { const f = d.getUint8(o), v = this.sn[i]; if (!(f & 1) || !v.live) continue; const x = d.getUint16(o + 1) * Q, y = d.getUint16(o + 3) * Q; v.fb = f & 2; v.fs = f & 4; v.off = f & 8; v.kills = d.getUint8(o + 9); v.score = d.getUint16(o + 7); if (v.T.length && v.T[v.T.length - 1] >= T) continue; v.x.push(x); v.y.push(y); v.T.push(T); v.A.push(d.getUint16(o + 5) / 65535 * TAU); v.S.push(v.score); }
-    const nd = d.getUint16(o), del = []; o += 2; for (let i = 0; i < nd; i++, o += 3) del.push(d.getUint16(o), d.getUint8(o + 2)); const na = d.getUint16(o), add = []; o += 2; for (let i = 0; i < na; i++, o += 8) { const h = d.getUint8(o + 7); add.push(d.getUint16(o), d.getUint16(o + 2) * Q, d.getUint16(o + 4) * Q, d.getUint8(o + 6), h & 15, h >> 4); }
+    for (let i = 0; i < n; i++, o += 12) { const f = d.getUint8(o), v = this.sn[i]; if (!(f & 1) || !v.live) continue; const x = p24(d, o + 1), y = p24(d, o + 4); v.fb = f & 2; v.fs = f & 4; v.off = f & 8; v.kills = d.getUint8(o + 11); v.score = d.getUint16(o + 9); if (v.T.length && v.T[v.T.length - 1] >= T) continue; v.x.push(x); v.y.push(y); v.T.push(T); v.A.push(d.getUint16(o + 7) / 65535 * TAU); v.S.push(v.score); }
+    const nd = d.getUint16(o), del = []; o += 2; for (let i = 0; i < nd; i++, o += 3) del.push(d.getUint16(o), d.getUint8(o + 2)); const na = d.getUint16(o), add = []; o += 2; for (let i = 0; i < na; i++, o += 10) { const h = d.getUint8(o + 9); add.push(d.getUint16(o), p24(d, o + 2), p24(d, o + 5), d.getUint8(o + 8), h & 15, h >> 4); }
     if (nd || na) this.q.push({ at: T, del, add }); if (!this.ready) { this.ready = true; this.now = T - this.delay; this.snap = true; this.apply(1e9, true); }
   }
   apply(t, quiet) {

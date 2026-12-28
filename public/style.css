@@ -69,3 +69,4 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 #grid.sets{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
 @media(max-height:560px){#last{grid-column:1/3;padding:5px 12px}#last br{display:none}#nprev{height:54px}}
 body:not(.touch) #cv{cursor:crosshair}
+#hearts{font-size:17px;letter-spacing:2px;line-height:1.3}#hearts:empty{display:none}

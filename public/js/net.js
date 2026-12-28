@@ -1,9 +1,10 @@
+import { HEARTS } from "./ai.js";
 // 게임과 이어 주는 줄 두 가지: 브라우저 안의 AI 대결(LocalLink)과 온라인 서버(NetLink). 둘은 같은 자료를 주고받아요
 import { Match } from "./match.js";
 import { DT, TAU } from "./sim.js";
 
 export class LocalLink {
-  constructor({ diff, min, name, skin, god, watch }, out) { this.out = out; this.acc = 0; this.paused = false; this.m = new Match({ diff, min, seed: Math.random() * 2 ** 31 | 0, wait: watch || god ? 0 : 4 }); this.c = { id: -1, see: -1, send: o => out.msg(o), bin: b => out.bin(b) }; if (watch) this.c.id = 0; else { const s = this.m.take(name, skin); s.god = !!god; this.c.id = s.id; } this.s = this.m.w.snakes[this.c.id]; this.m.attach(this.c); }
+  constructor({ diff, min, name, skin, god, watch }, out) { this.out = out; this.acc = 0; this.paused = false; this.m = new Match({ diff, min, seed: Math.random() * 2 ** 31 | 0, wait: watch || god ? 0 : 4 }); this.c = { id: -1, see: -1, send: o => out.msg(o), bin: b => out.bin(b) }; if (watch) this.c.id = 0; else { const s = this.m.take(name, skin); s.god = !!god; s.hearts = god ? 0 : HEARTS[diff] || 0; this.c.id = s.id; } this.s = this.m.w.snakes[this.c.id]; this.m.attach(this.c); }
   update(dt) { if (this.paused || this.m.over) return; this.acc = Math.min(this.acc + dt, 0.2); while (this.acc >= DT) { this.acc -= DT; this.m.step(); } }
   input(a, b) { this.m.input(this.c.id, a, b); }
   see(id) { this.c.see = id; }

@@ -1,15 +1,16 @@
 // WebGL2 화면 그리기: 땅, 풍경, 먹이, 비늘이 있는 뱀 몸, 빛과 알갱이
 import { MAP } from "./sim.js";
 import { rgb } from "./skins.js";
-import { bakeLand, bakeNoise, biomeAt } from "./land.js";
+import { Land, bakeNoise, biomeAt } from "./land.js";
 import { buildAtlas, paintHead, matOf, eyesOf, UNIT, BIODECOR, FOODC } from "./sprites.js";
+const DG = MAP / 250; // 풍경 칸 수
 const CAM = `uniform vec4 uCam;vec4 clip(vec2 p){return vec4((p-uCam.xy)*uCam.zw,0.,1.);}`;
 const VG = `#version 300 es
 precision highp float;layout(location=0)in vec2 p;uniform vec4 uCam;out vec2 w;void main(){w=p/uCam.zw+uCam.xy;gl_Position=vec4(p,0.,1.);}`;
 const FG = `#version 300 es
 precision highp float;in vec2 w;out vec4 o;uniform sampler2D uBase,uKind,uNoise;uniform float t,px;
 void main(){
- vec2 uv=clamp(w/10000.,0.,1.);vec3 c=texture(uBase,uv).rgb;vec4 k=texture(uKind,uv);
+ vec2 uv=w/10000.;vec3 c=texture(uBase,uv).rgb;vec4 k=texture(uKind,uv);
  vec4 a=texture(uNoise,w/1150.),b=texture(uNoise,w.yx/310.+.31);float a2=texture(uNoise,(w+vec2(9.,11.))/1150.).r,b2=texture(uNoise,(w.yx+vec2(4.,3.))/310.+.31).r;
  float land=1.-k.g;float em=((a.r-a2)*3.2+(b.r-b2)*1.7);c*=.74+.34*a.r+.24*b.r;em=clamp(em,-.22,.22);c+=c*em*land*mix(2.,1.15,k.b);
  c*=mix(1.,.86+.2*smoothstep(.02,.2,b.a),land*.7);
@@ -25,7 +26,7 @@ void main(){
  float cl=texture(uNoise,w/4200.+vec2(t*.0022,t*.0013)).r;c*=.76+.4*smoothstep(.36,.62,cl);
  vec2 g=abs(fract(w/1000.+.5)-.5)*1000.;c+=(1.-smoothstep(0.,px*1.5+2.,min(g.x,g.y)))*.035;
  // 맵 끝: 번개 울타리
- vec2 e=min(w,10000.-w);float d=min(e.x,e.y);float n=texture(uNoise,w/260.+vec2(0.,t*.12)).r;
+ vec2 e=min(w,100000.-w);float d=min(e.x,e.y);float n=texture(uNoise,w/260.+vec2(0.,t*.12)).r;
  c=mix(c,vec3(.018,.02,.055)+vec3(.05,.02,.1)*a.g,smoothstep(2.,-2.,d));float ad=abs(d);
  c+=vec3(1.,.22,.3)*(exp(-ad*.2)*1.5+exp(-ad/70.)*.55*(.5+n)+ (1.-smoothstep(0.,6.,abs(d+(n-.5)*46.)))*.9);
  if(d>0.)c+=vec3(.9,.1,.2)*.16*exp(-d/230.)*(.6+.4*sin(t*4.));
@@ -107,7 +108,7 @@ const MAXV = 16000, MAXQ = 6000;
 export class Renderer {
   constructor(cv) {
     this.cv = cv; const gl = this.gl = cv.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: "high-performance", depth: false, stencil: false }); if (!gl) throw new Error("webgl2");
-    this.land = bakeLand(); this.fx = []; this.dec = new Map(); this.build(); this.q = 1; this.lost = false;
+    this.land = new Land(); this.fx = []; this.dec = new Map(); this.build(); this.q = 1; this.lost = false;
     cv.addEventListener("webglcontextlost", e => { e.preventDefault(); this.lost = true; }); cv.addEventListener("webglcontextrestored", () => { this.build(); this.lost = false; });
   }
   build() {
@@ -115,7 +116,7 @@ export class Renderer {
     const prog = (a, b) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, a)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, b)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p)); const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0; for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); } return { p, u }; };
     this.pg = prog(VG, FG); this.ps = prog(VS, FS); this.pq = prog(VQ, FQ); this.pc = prog(VC, FC2);
     const tex = (n, d, rep, mip) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); if (d instanceof HTMLCanvasElement) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); } else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, d && new Uint8Array(d.buffer)); const w = rep ? gl.REPEAT : gl.CLAMP_TO_EDGE; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); if (mip) gl.generateMipmap(gl.TEXTURE_2D); return t; };
-    this.tBase = tex(512, this.land.base, 0, 0); this.tKind = tex(512, this.land.kind, 0, 0); this.tNoise = tex(256, (this.nz = this.nz || bakeNoise()).d, 1, 1);
+    this.tBase = tex(512, this.land.base, 1, 0); this.tKind = tex(512, this.land.kind, 1, 0); this.tNoise = tex(256, (this.nz = this.nz || bakeNoise()).d, 1, 1);
     if (!this.atlas) this.atlas = buildAtlas(); this.uv = this.atlas.uv; this.tAtlas = tex(0, this.atlas.canvas, 0, 1);
     this.hc = document.createElement("canvas"); this.hc.width = this.hc.height = 2048; this.hg = this.hc.getContext("2d"); this.tHead = tex(0, this.hc, 0, 1); this.heads = new Map();
     this.lc = document.createElement("canvas"); this.lc.width = this.lc.height = 1024; this.lg = this.lc.getContext("2d"); this.tLab = tex(0, this.lc, 0, 0); this.labs = new Map();
@@ -143,13 +144,14 @@ export class Renderer {
     const k = name + col, o = this.labs.get(id), x = id % 4 * 256, y = (id / 4 | 0) * 64; if (!o || o !== k) { this.labs.set(id, k); const g = this.lg; g.clearRect(x, y, 256, 64); g.font = "800 30px 'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineWidth = 7; g.lineJoin = "round"; g.strokeStyle = "rgba(6,9,26,.85)"; g.strokeText(name, x + 128, y + 32, 246); g.fillStyle = col; g.fillText(name, x + 128, y + 32, 246); this.labDirty = true; }
     return [x / 1024, y / 1024, (x + 256) / 1024, (y + 64) / 1024];
   }
+  moveLand() { const gl = this.gl, L = this.land; L.move(this.cx, this.cy, (x, y, w, h) => { const b = L.part(L.base, x, y, w, h); L.g.putImageData(new ImageData(b, w, h), x, y); gl.activeTexture(gl.TEXTURE0); for (const [t, d] of [[this.tBase, b], [this.tKind, L.part(L.kind, x, y, w, h)]]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(d.buffer)); } }); }
   ground(t) { // 땅은 부드러워서 작게 그린 뒤 늘려요 (휴대폰에서도 빨라요)
-    const gl = this.gl, { p, u } = this.pg, k = this.dpr > 1.2 ? 0.5 : 0.7, w = Math.max(4, Math.round(this.cv.width * k)), h = Math.max(4, Math.round(this.cv.height * k)); gl.activeTexture(gl.TEXTURE0); if (this.gw !== w || this.gh !== h) { this.gw = w; this.gh = h; gl.bindTexture(gl.TEXTURE_2D, this.tG); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tG, 0); }
+    this.moveLand(); const gl = this.gl, { p, u } = this.pg, k = this.dpr > 1.2 ? 0.5 : 0.7, w = Math.max(4, Math.round(this.cv.width * k)), h = Math.max(4, Math.round(this.cv.height * k)); gl.activeTexture(gl.TEXTURE0); if (this.gw !== w || this.gh !== h) { this.gw = w; this.gh = h; gl.bindTexture(gl.TEXTURE_2D, this.tG); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tG, 0); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.useProgram(p); gl.uniform4fv(u.uCam, this.c4); gl.uniform1f(u.t, t); gl.uniform1f(u.px, 1 / this.s / this.dpr / k); [["uBase", this.tBase], ["uKind", this.tKind], ["uNoise", this.tNoise]].forEach(([n, x], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform1i(u[n], i); }); gl.bindVertexArray(this.vaoG); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.cv.width, this.cv.height); gl.useProgram(this.pc.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tG); gl.uniform1i(this.pc.u.T, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.BLEND);
   }
-  decorCell(i, j) { const k = i + j * 64; let l = this.dec.get(k); if (l) return l; l = []; let h = Math.imul(i * 7349 + j * 9151 + 77, 2654435761) >>> 0; const r = () => { h = Math.imul(h ^ h >>> 15, 2246822519) >>> 0; h = (h ^ h >>> 13) >>> 0; return h / 4294967296; }; const n = 4 + r() * 6 | 0; for (let q = 0; q < n; q++) { const x = (i + r()) * 250, y = (j + r()) * 250, b = biomeAt(x, y), s = BIODECOR[b]; if (b === 5 && r() < 0.6) continue; const nm = s[r() * s.length | 0], big = nm === "pyr" ? 2.1 : nm === "mill" ? 1.4 : nm.startsWith("house") ? 1.05 : nm === "flower" ? 0.9 : nm.startsWith("cry") ? 1.75 : nm.startsWith("rock") ? 0.85 : nm === "mush" ? 1.25 : 1; if (x < 40 || y < 40 || x > MAP - 40 || y > MAP - 40) continue; l.push([nm, x, y, (15 + r() * 11) * big, r() < 0.5 ? -1 : 1]); } l.sort((a, b) => a[2] - b[2]); if (this.dec.size > 700) this.dec.clear(); this.dec.set(k, l); return l; }
-  decor() { const a = Math.max(0, (this.cx - this.vw - 60) / 250 | 0), b = Math.min(39, (this.cx + this.vw + 60) / 250 | 0), c = Math.max(0, (this.cy - this.vh - 60) / 250 | 0), d = Math.min(39, (this.cy + this.vh + 60) / 250 | 0); for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) for (const o of this.decorCell(i, j)) this.quad(o[0], o[1], o[2], o[3], o[3], 0); }
+  decorCell(i, j) { const k = i + j * DG; let l = this.dec.get(k); if (l) return l; l = []; let h = Math.imul(i * 7349 + j * 9151 + 77, 2654435761) >>> 0; const r = () => { h = Math.imul(h ^ h >>> 15, 2246822519) >>> 0; h = (h ^ h >>> 13) >>> 0; return h / 4294967296; }; const n = 4 + r() * 6 | 0; for (let q = 0; q < n; q++) { const x = (i + r()) * 250, y = (j + r()) * 250, b = biomeAt(x, y), s = BIODECOR[b]; if (b === 5 && r() < 0.6) continue; const nm = s[r() * s.length | 0], big = nm === "pyr" ? 2.1 : nm === "mill" ? 1.4 : nm.startsWith("house") ? 1.05 : nm === "flower" ? 0.9 : nm.startsWith("cry") ? 1.75 : nm.startsWith("rock") ? 0.85 : nm === "mush" ? 1.25 : 1; if (x < 40 || y < 40 || x > MAP - 40 || y > MAP - 40) continue; l.push([nm, x, y, (15 + r() * 11) * big, r() < 0.5 ? -1 : 1]); } l.sort((a, b) => a[2] - b[2]); if (this.dec.size > 700) this.dec.clear(); this.dec.set(k, l); return l; }
+  decor() { const a = Math.max(0, (this.cx - this.vw - 60) / 250 | 0), b = Math.min(DG - 1, (this.cx + this.vw + 60) / 250 | 0), c = Math.max(0, (this.cy - this.vh - 60) / 250 | 0), d = Math.min(DG - 1, (this.cy + this.vh + 60) / 250 | 0); for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) for (const o of this.decorCell(i, j)) this.quad(o[0], o[1], o[2], o[3], o[3], 0); }
   see(x, y, r) { return Math.abs(x - this.cx) < this.vw + r && Math.abs(y - this.cy) < this.vh + r; }
   foods(m, t) {
     for (const [id, f] of m) {

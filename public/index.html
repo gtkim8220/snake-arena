@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>꿈틀대전 - 40마리 뱀 대결</title>
-<meta name="description" content="100제곱킬로미터 대평원에서 거대한 뱀 40마리가 겨루는 게임. AI와도, 친구와도 할 수 있어요.">
+<meta name="description" content="10,000제곱킬로미터 대평원에서 거대한 뱀 40마리가 겨루는 게임. AI와도, 친구와도 할 수 있어요.">
 <meta name="theme-color" content="#0a1030"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="꿈틀대전">
 <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="style.css">
@@ -15,7 +15,7 @@
 <section id="home" class="scr">
   <div class="homebox">
     <h1 class="logo" aria-label="꿈틀대전"><span>꿈</span><span>틀</span><span>대</span><span>전</span></h1>
-    <p class="tag">거대한 뱀 <b>40마리</b> · 맵 <b>100㎢</b> · 끝까지 살아남아요</p>
+    <p class="tag">거대한 뱀 <b>40마리</b> · 맵 <b>10,000㎢</b> · 끝까지 살아남아요</p>
     <button class="hero" id="heroBtn" aria-label="스킨 고르기"><canvas id="hero"></canvas><i>🎨 스킨 바꾸기</i></button>
     <div id="last"></div>
     <button class="name nameB"><span>내 이름</span><b class="myname"></b><i>✏️ 바꾸기</i></button>
@@ -45,7 +45,7 @@
 <section id="ranks" class="scr"><div class="card"><header><button class="back" data-go="home" aria-label="뒤로">‹</button><h2>순위표</h2></header><div class="opts" id="rtabs"><button class="opt on" data-r="on">🌐 온라인 명예의 전당</button><button class="opt" data-r="me">📒 내 기록</button></div><div id="rlist" class="list"></div></div></section>
 
 <div id="hud">
-  <div class="tl"><div class="score"><small>점수</small><b id="hs">100</b><span id="hr"></span></div><canvas id="map" width="300" height="300"></canvas><div id="hb"></div></div>
+  <div class="tl"><div class="score"><small>점수</small><b id="hs">100</b><span id="hr"></span><div id="hearts" aria-label="남은 하트"></div></div><canvas id="map" width="300" height="300"></canvas><div id="hb"></div></div>
   <div class="tc"><div id="time">5:00</div><div id="feed"></div></div>
   <div class="tr"><button id="lb" aria-label="전체 순위 보기"></button><div class="hbtn"><button class="ic snd" aria-label="소리">🔊</button><button class="ic" id="pauseB" aria-label="멈춤">⏸</button></div></div>
   <div id="arrow">🍯</div><div id="big"></div><div id="tutor"></div>

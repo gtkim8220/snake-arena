@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "꿈틀대전 - 100제곱킬로미터 대평원에서 40마리가 겨루는 뱀 대결 게임",
+  "description": "꿈틀대전 - 10,000제곱킬로미터 대평원에서 40마리가 겨루는 뱀 대결 게임",
   "main": "server.js",
   "scripts": { "start": "node server.js", "test": "node test/run.js" }
 }

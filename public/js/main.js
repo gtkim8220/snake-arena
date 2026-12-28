@@ -3,11 +3,11 @@ import { Renderer } from "./render.js";
 import { Game } from "./game.js";
 import { LocalLink, NetLink } from "./net.js";
 import { MAP, SLOTS, BOOST_MIN, lenOf, angDiff } from "./sim.js";
-import { biomeAt, BIOMES } from "./land.js";
+import { biomeAt, BIOMES, TILE } from "./land.js";
 import { COLORS, GROUPS, SETS, DEFAULT, cleanSkin, randomSkin, lockOf, setLock } from "./skins.js";
 import { sfx, soundOn, setSound, setMusic } from "./audio.js";
 const $ = id => document.getElementById(id), num = n => Math.floor(n).toLocaleString("ko-KR"), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-const DIFF = [["쉬움", "느긋한 뱀들"], ["보통", "적당히 겨뤄요"], ["어려움", "앞길을 막아요"], ["최강", "둘러싸서 가둬요"]], MINS = [3, 5, 10];
+const DIFF = [["쉬움", "나를 노리지 않아요 · ❤️ 5개"], ["보통", "느긋하게 겨뤄요 · ❤️ 3개"], ["어려움", "가끔 앞길을 막아요 · ❤️ 1개"], ["최강", "둘러싸서 가둬요 · ❤️ 없음"]], MINS = [3, 5, 10];
 
 // ---- 저장 ----
 let save = { name: "", skin: DEFAULT, st: { best: 0, kills: 0, games: 0, wins: 0 }, hist: [], diff: 1, min: 5, tut: 0 };
@@ -27,6 +27,7 @@ function row(r, k, n, tail, s, cls) { const d = el("div", "li " + (cls || "")); 
 const ui = {
   begin(g) { counted = false; if (mode === "demo") return; for (const p of ["over", "full", "pause", "netpop"]) pop(p, false); show(""); playing = true; $("hud").classList.add("show"); $("feed").textContent = ""; $("big").classList.remove("on"); setMusic(true); if (mode === "net" && !g.me.live && !g.over) return goHome("연결이 끊긴 사이에 쓰러졌어요.", 0, 0); if (!tut) { save.st.games++; store(); } if (g.wait > 0.5) gather(g); else if (mode === "net" && !g.over) { const h = g.sn.filter(s => s.h).length; big(`지금 하고 있는 판에 들어왔어요\n사람 ${h}명 + AI ${SLOTS - h}마리`, 2600); } },
   spawned() { },
+  heart(n) { hearts(n); sfx.no(); big(n ? `앗! 하트가 ${n}개 남았어요` : "마지막이에요! 이제 조심해요", 1800); },
   fest(o) { if (mode === "demo") return; big("🍯 먹이 축제가 열렸어요!\n노란 화살표를 따라가요", 2600); },
   kill(e, v, by) {
     if (mode === "demo") { if (e.id === game.id) demoNext(); return; } const me = game.id;
@@ -46,8 +47,9 @@ function home() { demo(); show("home"); }
 function goHome(why, e, r, nw) { // 쓰러지면 메인 화면으로 돌아가서 방금 기록을 보여 줘요
   const code = room && room.kind === "friend" ? room.code : ""; home(); const b = $("last"); b.textContent = ""; if (e) { b.append(el("b", "", `${num(e.best)}점`), ` · ${r}등 · ${e.kills}마리 쓰러뜨림${nw ? " · 🎉 새 최고 점수!" : ""}`, el("br")); } b.append(why); if (code) { const q = el("button", "btn sm2 blue", `🔗 친구 방(${code})으로 돌아가기`); q.onclick = () => { sfx.click(); startNet({ t: "join", code }); }; b.append(el("br"), q); } b.classList.add("on");
 }
-function startAI(o) { drop(); mode = "ai"; lastOpt = o; game = new Game(R, ui, 0.045); link = new LocalLink({ ...o, name: save.name, skin: save.skin }, { msg: o => game.msg(o), bin: b => game.bin(b) }); }
-function startNet(first) { drop(); mode = "net"; show("online"); link = new NetLink(ui); link.first = { ...first, name: save.name, skin: save.skin }; toast("서버에 연결하고 있어요…"); }
+const hearts = n => { $("hearts").textContent = "❤️".repeat(n); };
+function startAI(o) { drop(); mode = "ai"; lastOpt = o; game = new Game(R, ui, 0.045); link = new LocalLink({ ...o, name: save.name, skin: save.skin }, { msg: o => game.msg(o), bin: b => game.bin(b) }); hearts(link.s.hearts); }
+function startNet(first) { drop(); hearts(0); mode = "net"; show("online"); link = new NetLink(ui); link.first = { ...first, name: save.name, skin: save.skin }; toast("서버에 연결하고 있어요…"); }
 let bigT = 0; function big(m, ms = 1500) { const b = $("big"); b.textContent = m; b.classList.add("on"); clearTimeout(bigT); bigT = setTimeout(() => b.classList.remove("on"), ms); }
 function gather(g) { // 40마리 모이기
   const b = $("g40"); b.textContent = ""; const l = g.sn.slice().sort((a, b) => b.h - a.h), h = l.filter(s => s.h).length; $("gtxt").textContent = ""; $("gnum").textContent = ""; pop("gather", true); g.lastN = 9;
@@ -104,7 +106,7 @@ $("dice").onclick = () => { sfx.pick(); let k; k = randomSkin(Math.random).map((
 function thumbDraw() { let n = 6; while (thumbs.length && n--) { const [c, k] = thumbs.shift(); if (!c.isConnected) continue; const x = ctxOf(c, c.clientWidth || 90, 62), w = c.width; if (tab < 0) R.preview(x, k, 0.7, { len: 170, amp: 10, s: Math.min(w / 205, c.height / 56) }); else if (tab === 2) R.preview(x, k, 0.4, { len: 260, s: w / 74, x: 76, amp: 0 }); else if (tab === 6) R.preview(x, k, 0.8, { len: 150, boost: 0.8, amp: 6 }); else R.preview(x, k, 0.5, { len: 200, s: w / 66, x: 94, amp: 0 }); } }
 
 // ---- 튜토리얼 ----
-function startTut() { drop(); mode = "ai"; lastOpt = { diff: 0, min: 10 }; tut = { i: 0, v: 0, a: null, s: 0 }; game = new Game(R, ui, 0.045); link = new LocalLink({ diff: 0, min: 10, name: save.name, skin: save.skin, god: true }, { msg: o => game.msg(o), bin: b => game.bin(b) }); tutShow(); }
+function startTut() { drop(); hearts(0); mode = "ai"; lastOpt = { diff: 0, min: 10 }; tut = { i: 0, v: 0, a: null, s: 0 }; game = new Game(R, ui, 0.045); link = new LocalLink({ diff: 0, min: 10, name: save.name, skin: save.skin, god: true }, { msg: o => game.msg(o), bin: b => game.bin(b) }); tutShow(); }
 const TUT = () => [[touch ? "왼쪽 아래 조이스틱을 밀어서 방향을 바꿔요" : "마우스를 움직이면 뱀이 따라와요", touch ? "화면 아무 데나 눌러도 돼요" : "방향키나 WASD 도 돼요"], ["반짝이는 열매를 먹어요", "먹을수록 길고 굵어져요"], [touch ? "오른쪽 아래 💨 달리기를 꾹 눌러요" : "마우스를 꾹 누르거나 스페이스바로 달려요", "빨라지는 대신 몸이 조금씩 줄어요"], ["다른 뱀의 몸에 머리가 닿으면 쓰러져요!", "반대로 내 몸에 부딪히게 만들면 내가 이겨요. 쓰러진 뱀은 맛있는 먹이가 돼요."], ["준비 끝! 이제 진짜로 겨뤄 봐요", "🍯 먹이 축제와 맵 끝 빨간 울타리도 잊지 마세요."]];
 function tutShow() { const b = $("tutor"), [a, c] = TUT()[tut.i]; b.textContent = a; b.append(el("small", "", c)); if (tut.i < 3) { const q = el("div", "bar"); q.append(tut.bar = el("i")); tut.bar.style.width = "0%"; b.append(q); } else { const n = el("button", "btn green", tut.i === 3 ? "알겠어요" : "시작하기"); n.onclick = () => { sfx.pick(); if (tut.i === 3) { tut.i = 4; tutShow(); } else { save.tut = 1; store(); startAI({ diff: save.diff, min: save.min }); } }; b.append(n); } b.classList.add("on"); tut.v = 0; tut.s = game.me ? game.me.score : 100; }
 function tutTick(dt) { const m = game.me; if (!m || !m.n || tut.i > 2) return; if (tut.i === 0) { if (tut.a != null) tut.v += Math.abs(angDiff(m.a, tut.a)) / 4; tut.a = m.a; } else if (tut.i === 1) { tut.v = Math.max(tut.v, (m.score - tut.s) / 30); } else { link.s.score = Math.max(link.s.score, 180); if (m.fb) tut.v += dt / 1.6; } tut.bar.style.width = Math.min(1, tut.v) * 100 + "%"; if (tut.v >= 1) { sfx.pick(); tut.i++; tutShow(); } }
@@ -129,9 +131,17 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { key
 let dprK = 1; function resize() { const v = document.documentElement; R.size(v.clientWidth || innerWidth, $("cv").clientHeight || innerHeight, Math.min(devicePixelRatio || 1, 2) * dprK); heroC = null; } let heroC = null; window.addEventListener("resize", resize); window.addEventListener("orientationchange", () => setTimeout(resize, 250)); if (window.visualViewport) visualViewport.addEventListener("resize", () => { if (document.activeElement.tagName !== "INPUT") { window.scrollTo(0, 0); resize(); } });
 
 // ---- 작은 지도 ----
-const mapBg = document.createElement("canvas"); mapBg.width = mapBg.height = 300; { const L = R.land, c = document.createElement("canvas"); c.width = c.height = L.n; c.getContext("2d").putImageData(new ImageData(L.base, L.n, L.n), 0, 0); const g = mapBg.getContext("2d"); g.drawImage(c, 0, 0, 300, 300); g.fillStyle = "rgba(8,12,44,.28)"; g.fillRect(0, 0, 300, 300); g.strokeStyle = "rgba(255,255,255,.12)"; g.lineWidth = 1; for (let i = 1; i < 5; i++) { g.beginPath(); g.moveTo(i * 60, 0); g.lineTo(i * 60, 300); g.moveTo(0, i * 60); g.lineTo(300, i * 60); g.stroke(); } }
-const mg = $("map").getContext("2d"); function drawMap() { const k = 300 / MAP, g = mg; g.drawImage(mapBg, 0, 0); const f = game.fest; if (f) { const z = 1 + 0.25 * Math.sin(game.t * 6); g.fillStyle = "rgba(255,200,50,.35)"; g.beginPath(); g.arc(f.x * k, f.y * k, 17 * z, 0, 7); g.fill(); g.fillStyle = "#ffd23b"; g.beginPath(); g.arc(f.x * k, f.y * k, 7, 0, 7); g.fill(); }
-  for (const s of game.sn) { if (!s.alive || !s.n || s.id === game.id) continue; g.fillStyle = s.h ? "#7df4ff" : "#ff8d7a"; g.beginPath(); g.arc(s.P[0] * k, s.P[1] * k, (s.h ? 5 : 3.2) + Math.min(4, s.w / 26 - 1), 0, 7); g.fill(); } g.strokeStyle = "rgba(255,255,255,.65)"; g.lineWidth = 2; g.strokeRect((R.cx - R.vw) * k, (R.cy - R.vh) * k, R.vw * 2 * k, R.vh * 2 * k); const m = game.me; if (m.alive && m.n) { g.save(); g.translate(m.P[0] * k, m.P[1] * k); g.rotate(m.a); g.fillStyle = "#ffe14a"; g.strokeStyle = "#1a1500"; g.lineWidth = 2.5; g.beginPath(); g.moveTo(13, 0); g.lineTo(-8, 8); g.lineTo(-4, 0); g.lineTo(-8, -8); g.closePath(); g.stroke(); g.fill(); g.restore(); } }
+// 작은 지도: 내 둘레 9km 를 보여 주고, 오른쪽 아래 네모에 넓은 맵 전체에서 내 자리를 보여 줘요
+const mg = $("map").getContext("2d"), SPAN = 9000; function drawMap() {
+  const k = 300 / SPAN, g = mg, x0 = R.cx - SPAN / 2, y0 = R.cy - SPAN / 2, X = x => (x - x0) * k, Y = y => (y - y0) * k, dot = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }, hold = v => Math.max(9, Math.min(291, v));
+  for (let j = Math.floor(y0 / TILE); j * TILE < y0 + SPAN; j++) for (let i = Math.floor(x0 / TILE); i * TILE < x0 + SPAN; i++) g.drawImage(R.land.cv, X(i * TILE), Y(j * TILE), TILE * k + 0.5, TILE * k + 0.5);
+  g.fillStyle = "rgba(8,12,44,.28)"; g.fillRect(0, 0, 300, 300); g.strokeStyle = "rgba(255,255,255,.12)"; g.lineWidth = 1; g.beginPath(); for (let v = Math.ceil(x0 / 2000) * 2000; v < x0 + SPAN; v += 2000) { g.moveTo(X(v), 0); g.lineTo(X(v), 300); } for (let v = Math.ceil(y0 / 2000) * 2000; v < y0 + SPAN; v += 2000) { g.moveTo(0, Y(v)); g.lineTo(300, Y(v)); } g.stroke();
+  g.fillStyle = "rgba(5,6,18,.85)"; const L = X(0), T = Y(0), E = X(MAP), B = Y(MAP); if (L > 0) g.fillRect(0, 0, L, 300); if (T > 0) g.fillRect(0, 0, 300, T); if (E < 300) g.fillRect(E, 0, 300, 300); if (B < 300) g.fillRect(0, B, 300, 300); if (L > 0 || T > 0 || E < 300 || B < 300) { g.strokeStyle = "#ff4d63"; g.lineWidth = 4; g.strokeRect(L, T, E - L, B - T); }
+  const f = game.fest; if (f) { const z = 1 + 0.25 * Math.sin(game.t * 6), x = hold(X(f.x)), y = hold(Y(f.y)); g.fillStyle = "rgba(255,200,50,.35)"; dot(x, y, 17 * z); g.fillStyle = "#ffd23b"; dot(x, y, 7); }
+  for (const s of game.sn) { if (!s.alive || !s.n || s.id === game.id) continue; let x = X(s.P[0]), y = Y(s.P[1]); if (s.h) { x = hold(x); y = hold(y); } g.fillStyle = s.h ? "#7df4ff" : "#ff8d7a"; dot(x, y, (s.h ? 6 : 3.2) + Math.min(4, s.w / 26 - 1)); }
+  g.strokeStyle = "rgba(255,255,255,.65)"; g.lineWidth = 2; g.strokeRect(X(R.cx - R.vw), Y(R.cy - R.vh), R.vw * 2 * k, R.vh * 2 * k); const m = game.me; if (m.alive && m.n) { g.save(); g.translate(X(m.P[0]), Y(m.P[1])); g.rotate(m.a); g.fillStyle = "#ffe14a"; g.strokeStyle = "#1a1500"; g.lineWidth = 2.5; g.beginPath(); g.moveTo(13, 0); g.lineTo(-8, 8); g.lineTo(-4, 0); g.lineTo(-8, -8); g.closePath(); g.stroke(); g.fill(); g.restore(); }
+  g.fillStyle = "rgba(6,9,34,.82)"; g.fillRect(222, 222, 72, 72); g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 2; g.strokeRect(222, 222, 72, 72); g.fillStyle = "#ffe14a"; dot(222 + R.cx / MAP * 72, 222 + R.cy / MAP * 72, 5);
+}
 let hudT = 0, slow = 0; function hud(dt) {
   hudT += dt; if (hudT < 0.12) return; hudT = 0; slow++; const g = game, m = g.me, l = g.rank(), r = l.findIndex(s => s.id === g.id) + 1, L = Math.ceil(g.left); $("hs").textContent = num(m.live ? m.score : 0); $("hr").textContent = `${r}등 / 40 · ${m.kills}마리`; $("time").textContent = tut ? "배우기" : `${L / 60 | 0}:${String(L % 60).padStart(2, "0")}`; $("time").classList.toggle("hot", !tut && L <= 20 && L > 0); $("boost").classList.toggle("no", m.score <= BOOST_MIN); drawMap();
   if (slow % 3 === 0) { const b = $("lb"), n = R.H < 480 ? 3 : R.W <= 640 ? 5 : 10; b.textContent = ""; const h = l.filter(s => s.h).length; b.append(el("u", "", `🏆 순위 · 사람 ${h} AI ${SLOTS - h}`)); const add = (s, i, c) => { const p = el("p", (s.id === g.id ? "m" : s.h ? "h" : "") + c); p.append(el("span", "", i + 1), el("span", "", s.name), el("span", "", num(s.live ? s.score : 0))); b.append(p); }; l.slice(0, n).forEach((s, i) => add(s, i, "")); if (r > n) add(m, r - 1, " sep"); if (m.n) { const [bn, bi] = BIOMES[biomeAt(R.cx, R.cy)]; $("hb").textContent = `${bi} ${bn}`; } if (pops.has("full") && slow % 9 === 0) { const t = $("flist").scrollTop; fillNow(); requestAnimationFrame(() => $("flist").scrollTop = t); } }

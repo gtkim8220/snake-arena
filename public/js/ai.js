@@ -1,13 +1,19 @@
 // AI 뱀의 생각: 먹이 찾기, 피하기, 앞길 막기, 둘러싸서 가두기
 import { MAP, SP, CELL, GC, TAU, DT, angDiff, turnOf, speedOf, BOOST } from "./sim.js";
 
-//            생각 간격, 앞을 보는 거리, 실수, 공격성, 달리기
-const LEVEL = [{ gap: 0.34, look: 0.62, err: 0.3, atk: 0.08, run: 0.15 }, { gap: 0.2, look: 0.9, err: 0.12, atk: 0.35, run: 0.45 }, { gap: 0.12, look: 1.15, err: 0.05, atk: 0.7, run: 0.8 }, { gap: 0.08, look: 1.35, err: 0, atk: 1, run: 1 }];
+// gap 생각 간격, look 앞을 보는 거리, err 실수, atk 공격성, run 달리기, hum 사람을 노릴 확률, pack 한 사람을 한꺼번에 노리는 수
+// slow 빠르기, grow 먹이를 먹고 크는 정도, big 처음 크기 차이, me 사람의 처음 점수, safe 사람이 처음에 안 다치는 시간(초)
+export const HEARTS = [5, 3, 1, 0]; // AI 대결에서만 쓰는 하트
+export const LEVEL = [
+  { gap: 0.42, look: 0.58, err: 0.36, atk: 0, run: 0.05, hum: 0, pack: 0, slow: 0.82, grow: 0.4, big: 30, me: 200, safe: 10 },
+  { gap: 0.32, look: 0.66, err: 0.26, atk: 0.1, run: 0.15, hum: 0.08, pack: 1, slow: 0.89, grow: 0.55, big: 50, me: 150, safe: 8 },
+  { gap: 0.22, look: 0.88, err: 0.13, atk: 0.3, run: 0.4, hum: 0.35, pack: 2, slow: 0.95, grow: 0.75, big: 100, me: 120, safe: 6 },
+  { gap: 0.12, look: 1.15, err: 0.04, atk: 0.75, run: 0.8, hum: 1, pack: 5, slow: 1, grow: 1, big: 160, me: 100, safe: 4 }];
 const K = 28, clr = new Float64Array(K);
 
 export function makeBrain(diff, r) {
   const l = LEVEL[diff] || LEVEL[1], v = 0.7 + r() * 0.6; // 같은 난이도여도 성격이 조금씩 달라요
-  return { gap: l.gap, look: l.look * (0.9 + r() * 0.2), err: l.err, atk: Math.min(1, l.atk * v), run: l.run * v, next: r() * 0.4, food: -1, gen: 0, prey: -1, until: 0, rest: 3 + r() * 6, wander: r() * TAU, side: r() < 0.5 ? 1 : -1 };
+  return { gap: l.gap, look: l.look * (0.9 + r() * 0.2), err: l.err, hum: l.hum, pack: l.pack, atk: Math.min(1, l.atk * v), run: l.run * v, next: r() * 0.4, food: -1, gen: 0, prey: -1, until: 0, rest: 3 + r() * 6, wander: r() * TAU, side: r() < 0.5 ? 1 : -1 };
 }
 function mark(ang, half, d) { const a = Math.ceil((ang - half) / TAU * K), b = Math.floor((ang + half) / TAU * K); if (b < a) { const k = ((Math.round(ang / TAU * K) % K) + K) % K; if (d < clr[k]) clr[k] = d; return; } for (let i = a; i <= b; i++) { const k = ((i % K) + K) % K; if (d < clr[k]) clr[k] = d; } }
 
@@ -32,7 +38,7 @@ export function think(w, s) {
     const hd = Math.hypot(o.x - s.x, o.y - s.y), ov = o.v || v; // 상대 머리가 곧 갈 자리도 피해요
     if (hd < R + 200) for (let t = 0.15; t < 0.75 * b.look; t += 0.15) { const dx = o.x + Math.cos(o.a) * ov * t - s.x, dy = o.y + Math.sin(o.a) * ov * t - s.y, d = Math.hypot(dx, dy); mark(Math.atan2(dy, dx), d <= sum ? 1.1 : Math.asin(sum / d), Math.max(10, d - sum)); }
     if (hd < 420 && o.boosting && Math.abs(angDiff(Math.atan2(s.y - o.y, s.x - o.x), o.a)) < 0.8) bigNear = true;
-    if (hd < 780 && hd < pd && w.t > o.shield && (!o.human || w.diff > 0 || r() < 0.3)) { pd = hd; prey = o; }
+    if (hd < 780 && hd < pd && w.t > o.shield && (!o.human || r() < b.hum && w.snakes.filter(q => !q.human && q.alive && q.brain && q.brain.prey === o.id).length < b.pack)) { pd = hd; prey = o; }
   }
   for (let k = 0; k < K; k++) { const a = k / K * TAU, c = Math.cos(a), q = Math.sin(a), tx = c > 1e-6 ? (MAP - s.x) / c : c < -1e-6 ? -s.x / c : 1e9, ty = q > 1e-6 ? (MAP - s.y) / q : q < -1e-6 ? -s.y / q : 1e9, d = Math.max(0, Math.min(tx, ty) - s.r - 14); if (d < clr[k]) clr[k] = d; }
 
