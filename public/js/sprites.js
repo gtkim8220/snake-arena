@@ -26,6 +26,17 @@ const HEADPATH = [
   g => { g.moveTo(-1, -0.95); g.bezierCurveTo(-0.2, -1.25, 0.6, -0.9, 1.2, -0.62); g.quadraticCurveTo(1.72, -0.4, 1.68, 0); g.quadraticCurveTo(1.72, 0.4, 1.2, 0.62); g.bezierCurveTo(0.6, 0.9, -0.2, 1.25, -1, 0.95); g.closePath(); },
   g => { g.moveTo(1.4, 0); g.bezierCurveTo(1.35, -0.7, 0.3, -1.6, -0.6, -1.4); g.bezierCurveTo(-1.5, -1.1, -1.5, 1.1, -0.6, 1.4); g.bezierCurveTo(0.3, 1.6, 1.35, 0.7, 1.4, 0); g.closePath(); },
   g => { g.moveTo(-1.1, -0.95); g.bezierCurveTo(-0.2, -1.35, 0.5, -1, 0.9, -0.85); g.lineTo(1.6, -0.62); g.quadraticCurveTo(1.82, 0, 1.6, 0.62); g.lineTo(0.9, 0.85); g.bezierCurveTo(0.5, 1, -0.2, 1.35, -1.1, 0.95); g.closePath(); }];
+// 재질 스킨은 머리에도 같은 재질을 그려요: 1 용암, 2 얼음, 3 보석, 4 물, 5 금속, 6 나무, 7 대리석
+export const matOf = p => ({ 12: 1, 34: 1, 33: 2, 35: 3, 15: 3, 32: 4, 37: 4, 38: 5, 39: 6, 40: 7 })[p] || 0;
+function material(g, m, A, B) {
+  const q = (n, s) => { const v = Math.sin(n * 127.1 + s * 311.7) * 43758.5; return v - Math.floor(v); };
+  if (m === 1) { const hot = A; g.fillStyle = "rgba(28,12,16,.8)"; g.fillRect(-2, -2, 4, 4); g.save(); g.shadowColor = hot; g.shadowBlur = 14; for (const [c, w] of [[hot, 0.13], ["#fff0a0", 0.045]]) for (const p of [[[-1.3, -0.5], [-0.7, -0.3], [-0.5, 0.15], [-0.9, 0.6], [-1.2, 0.8]], [[-0.7, -0.3], [-0.35, -0.75], [0.2, -0.95]], [[-0.5, 0.15], [0.05, 0.05], [0.45, 0.12], [0.85, -0.1], [1.5, 0.05]], [[0.05, 0.05], [-0.05, 0.6], [0.3, 1.1]], [[0.85, -0.1], [0.95, -0.6]], [[0.45, 0.12], [0.9, 0.62]], [[-0.35, -0.75], [-0.5, -1.2]]]) line(g, p, c, w); g.restore(); }
+  if (m === 2 || m === 3) { const P = []; for (let j = 0; j < 7; j++) for (let i = 0; i < 7; i++) P.push([-1.8 + i * 0.6 + (q(i + j * 7, 1) - 0.5) * 0.36, -1.8 + j * 0.6 + (q(i + j * 7, 2) - 0.5) * 0.36]); for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) { const a = P[i + j * 7], b = P[i + 1 + j * 7], c = P[i + j * 7 + 7], d = P[i + 8 + j * 7]; [[a, b, c], [b, d, c]].forEach((t, k) => { const v = q(i * 3 + j * 11 + k, 5); poly(g, t, v > 0.5 ? `rgba(255,255,255,${(v - 0.5) * (m === 2 ? 1.1 : 0.85)})` : m === 2 ? `rgba(60,150,210,${(0.5 - v) * 0.5})` : `rgba(0,0,30,${(0.5 - v) * 0.8})`); line(g, [t[0], t[1], t[2]], "rgba(255,255,255,.4)", 0.022); }); } }
+  if (m === 4) { g.fillStyle = rad(g, 0.1, 0, 1.4, [[0, hex(B, 0.3, 0.35)], [0.7, hex(B, 0, 0.15)], [1, "rgba(255,255,255,.55)"]]); g.fillRect(-2, -2, 4, 4); for (const [x, y, r] of [[-0.6, 0.45, 0.17], [-0.25, -0.55, 0.11], [-0.85, -0.3, 0.1], [0.1, 0.72, 0.08], [0.72, -0.05, 0.09]]) { g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = 0.035; g.beginPath(); g.arc(x, y, r, 0, T); g.stroke(); circ(g, x - r * 0.35, y - r * 0.35, r * 0.24, "#fff"); } }
+  if (m === 5) { for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${i & 1 ? "255,255,255" : "0,0,20"},${q(i, 3) * 0.2})`; g.fillRect(-2, -1.4 + i * 0.07, 4, 0.05); } const l = g.createLinearGradient(-0.9, -1, 0.9, 1); l.addColorStop(0.3, "rgba(255,255,255,0)"); l.addColorStop(0.45, "rgba(255,255,255,.6)"); l.addColorStop(0.55, "rgba(255,255,255,0)"); g.fillStyle = l; g.fillRect(-2, -2, 4, 4); for (const s of [-1, 1]) { circ(g, -0.75, s * 0.7, 0.1, hex(A, -0.5)); circ(g, -0.77, s * 0.68, 0.07, hex(B, 0.4)); } }
+  if (m === 6) for (let i = 0; i < 6; i++) { g.strokeStyle = hex(B, -0.1, 0.8); g.lineWidth = 0.06; g.beginPath(); g.ellipse(-0.25, 0, 0.16 + i * 0.24, 0.12 + i * 0.2, 0.15, 0, T); g.stroke(); }
+  if (m === 7) for (const p of [[[-1.4, -0.4], [-0.6, -0.1], [0, -0.5], [0.8, -0.2], [1.5, -0.3]], [[-0.6, -0.1], [-0.4, 0.5], [0.2, 1.1]], [[-1.2, 0.7], [-0.4, 0.5], [0.7, 0.55]]]) { line(g, p, hex(B, 0, 0.35), 0.11); line(g, p, hex(B, 0, 0.9), 0.035); }
+}
 export function paintHead(g, sk) {
   const A = COLORS[sk[0]][1], B = COLORS[sk[1]][1], h = sk[3], dark = hex(A, -0.62), both = f => { f(1); f(-1); };
   if (h === 2) both(s => { poly(g, [[-0.35, s * 0.75], [-1.65, s * 1.62], [0.25, s * 1.02]], hex(B, 0.1)); poly(g, [[-0.75, s * 0.7], [-1.75, s * 0.95], [-0.5, s * 1.1]], hex(B, -0.25)); });
@@ -44,11 +55,11 @@ export function paintHead(g, sk) {
   const p = () => { g.beginPath(); HEADPATH[h](g); };
   p(); g.save(); g.shadowColor = "rgba(0,0,0,.35)"; g.shadowBlur = 8; g.fillStyle = hex(A, -0.4); g.fill(); g.restore();
   p(); g.fillStyle = rad(g, 0.05, 0, 1.75, [[0, hex(A, 0.42)], [0.4, hex(A, 0.08)], [0.72, hex(A, -0.16)], [1, hex(A, -0.5)]]); g.fill();
-  g.save(); p(); g.clip();
+  g.save(); p(); g.clip(); const mt = matOf(sk[2]); if (mt) material(g, mt, A, B);
   if (h === 7) both(s => { ell(g, -0.72, s * 0.98, 0.34, 0.42, hex(B, 0, 0.95)); ell(g, -0.72, s * 0.98, 0.17, 0.22, dark); });
   else if (h === 4) { g.fillStyle = hex(B, 0.55, 0.65); g.fillRect(0.95, -1, 1, 2); both(s => { for (let i = 0; i < 3; i++) line(g, [[-0.75 + i * 0.17, s * 0.66], [-0.68 + i * 0.17, s * 1.05]], dark, 0.055); }); }
   else if (h === 5) { line(g, [[-0.62, -1.2], [-0.62, 1.2]], hex(A, -0.45), 0.05); both(s => { circ(g, -0.83, s * 0.85, 0.08, hex(A, -0.5)); circ(g, 1.08, s * 0.88, 0.07, hex(A, -0.5)); }); g.fillStyle = hex(B, 0, 0.9); g.fillRect(-0.5, -0.12, 0.6, 0.24); }
-  else { poly(g, [[-1.3, -0.34], [-0.35, -0.2], [0.05, 0], [-0.35, 0.2], [-1.3, 0.34]], hex(B, 0, 0.9)); both(s => ell(g, -0.55, s * 0.78, 0.26, 0.12, hex(B, 0, 0.75), s * -0.4)); }
+  else if (!mt) { poly(g, [[-1.3, -0.34], [-0.35, -0.2], [0.05, 0], [-0.35, 0.2], [-1.3, 0.34]], hex(B, 0, 0.9)); both(s => ell(g, -0.55, s * 0.78, 0.26, 0.12, hex(B, 0, 0.75), s * -0.4)); }
   if (h === 0 || h === 3 || h === 8 || h === 9 || h === 11 || h === 13) both(s => circ(g, 0.78, s * 0.72, 0.24, "rgba(255,110,140,.5)")); // 볼터치
   g.fillStyle = rad(g, -0.1, 0, 0.8, [[0, "rgba(255,255,255,.28)"], [1, "rgba(255,255,255,0)"]]); g.fillRect(-2, -2, 4, 4); g.restore();
   p(); g.strokeStyle = hex(A, -0.68, 0.75); g.lineWidth = 0.055; g.stroke();
@@ -147,6 +158,8 @@ const FX = {
   heart: g => heart(g, 0, 0, 0.95, "#fff"), petal: g => { g.fillStyle = "#fff"; g.beginPath(); g.moveTo(-0.85, 0); g.bezierCurveTo(-0.3, -0.75, 0.6, -0.7, 0.85, -0.18); g.lineTo(0.62, 0); g.lineTo(0.85, 0.18); g.bezierCurveTo(0.6, 0.7, -0.3, 0.75, -0.85, 0); g.fill(); },
   flake: g => { for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * T / 6); line(g, [[0, 0], [0.88, 0]], "#fff", 0.13); line(g, [[0.45, 0], [0.7, 0.24]], "#fff", 0.1); line(g, [[0.45, 0], [0.7, -0.24]], "#fff", 0.1); g.restore(); } },
   coin: g => { circ(g, 0, 0, 0.9, "#a86a00"); circ(g, 0, 0, 0.8, "#ffd23b"); circ(g, 0, 0, 0.58, "#f0a800"); star(g, 0, 0, 0.44, 5, 0.46, "#fff3a8"); }, note: g => { ell(g, -0.3, 0.55, 0.34, 0.25, "#fff", -0.3); line(g, [[0, 0.5], [0, -0.7], [0.55, -0.45], [0.5, -0.1]], "#fff", 0.15); },
+  drop: g => { const f = () => { g.beginPath(); g.moveTo(0.95, 0); g.bezierCurveTo(0.2, -0.3, 0, -0.68, -0.36, -0.68); g.arc(-0.3, 0, 0.66, -1.6, 1.6, true); g.bezierCurveTo(0, 0.68, 0.2, 0.3, 0.95, 0); }; f(); g.fillStyle = "rgba(255,255,255,.72)"; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 0.08; g.stroke(); circ(g, -0.48, -0.24, 0.16, "#fff"); },
+  ember: g => { circ(g, 0, 0, 0.95, rad(g, 0, 0, 0.95, [[0.3, "rgba(255,110,20,.75)"], [1, "rgba(255,50,0,0)"]])); poly(g, [[-0.5, -0.15], [-0.1, -0.52], [0.45, -0.3], [0.5, 0.2], [0.05, 0.52], [-0.42, 0.32]], "#3a1a1a"); line(g, [[-0.35, 0.1], [0, -0.08], [0.32, 0.12]], "#ffb02e", 0.13); },
   smoke: g => { for (let i = 0; i < 7; i++) { const x = Math.cos(i * 2.4) * 0.35, y = Math.sin(i * 2.4) * 0.35; circ(g, x, y, 0.5, rad(g, x, y, 0.5, [[0, "rgba(255,255,255,.35)"], [1, "rgba(255,255,255,0)"]])); } },
   shades: g => { g.fillStyle = "#0b0e1a"; for (const s of [-1, 1]) { g.beginPath(); g.roundRect(0.08, s > 0 ? 0.12 : -1.02, 0.62, 0.9, 0.24); g.fill(); } line(g, [[0.36, -0.2], [0.36, 0.2]], "#0b0e1a", 0.14); line(g, [[0.2, -1], [-0.6, -1.14]], "#0b0e1a", 0.1); line(g, [[0.2, 1], [-0.6, 1.14]], "#0b0e1a", 0.1); for (const s of [-0.62, 0.52]) { line(g, [[0.55, s - 0.12], [0.3, s + 0.2]], "rgba(140,210,255,.75)", 0.09); line(g, [[0.6, s + 0.12], [0.45, s + 0.3]], "rgba(140,210,255,.5)", 0.06); } },
   tongue: g => { line(g, [[-0.9, 0], [0.2, 0], [0.8, -0.3]], "#e8264f", 0.17); line(g, [[0.2, 0], [0.8, 0.3]], "#e8264f", 0.17); }
